@@ -1,6 +1,7 @@
 networks:
   jenkins:
     driver: bridge
+    name: jenkins
 
 volumes:
   jenkins-data:
@@ -26,7 +27,7 @@ services:
       - jenkins-data:/var/jenkins_home
     ports:
       - "2376:2376"
-    command: ["--storage-driver", "overlay2"]
+    command: ["--storage-driver", "overlay2", "--insecure-registry=nexus:8082"]
 
   jenkins:
     build:
