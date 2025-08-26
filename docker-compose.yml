@@ -1,0 +1,81 @@
+networks:
+  ci-net:
+    driver: bridge
+    name: ci-net
+
+
+volumes:
+  jenkins-data:
+  postgres_data:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+  nexus-data:
+
+services:
+  jenkins:
+    image: jenkins/jenkins:lts-jdk17
+    container_name: jenkins
+    user: root
+    networks:
+      ci-net:
+        aliases:
+          - jenkins
+    environment:
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /usr/bin/docker:/usr/bin/docker
+      - /root/.m2:/root/.m2
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+
+  nexus:
+    image: sonatype/nexus3:latest
+    container_name: nexus
+    networks:
+      ci-net:
+        aliases:
+          - nexus
+    volumes:
+      - nexus-data:/nexus-data
+    ports:
+      - "8081:8081" # Nexus UI
+      - "8082:8082" # Docker registry port
+
+  postgres:
+    image: postgres:13
+    container_name: postgres
+    environment:
+      - POSTGRES_USER=sonar
+      - POSTGRES_PASSWORD=sonar
+      - POSTGRES_DB=sonarqube
+    networks:
+      ci-net:
+        aliases:
+          - postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    depends_on:
+      - postgres
+    environment:
+      - SONAR_JDBC_URL=jdbc:postgresql://postgres:5432/sonarqube
+      - SONAR_JDBC_USERNAME=sonar
+      - SONAR_JDBC_PASSWORD=sonar
+    networks:
+      ci-net:
+        aliases:
+          - sonarqube
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    ports:
+      - "9000:9000"
+
